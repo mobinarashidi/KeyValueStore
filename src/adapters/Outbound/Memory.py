@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from domain.record import Record
+from Domain.Record import Record
 
 
 class InMemoryRecordRepository:

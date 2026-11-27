@@ -1,25 +1,36 @@
+from datetime import datetime
+from typing import Annotated
+
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field, JsonValue
 
-from application.use_cases import Delete, Get, Put
+from Application.UseCases import DeleteUseCase, GetUseCase, InvalidTTL, PutUseCase
 
 
-class RecordInput(BaseModel):
+class RecordData(BaseModel):
     value: JsonValue
     metadata: dict[str, JsonValue] = Field(default_factory=dict)
 
 
-class RecordOutput(RecordInput):
+class RecordInput(RecordData):
+    ttl_seconds: Annotated[int, Field(strict=True, gt=0)] | None = None
+
+
+class RecordOutput(RecordData):
     namespace: str
     key: str
+    expires_at: datetime | None
 
 
-def create_record_router(put: Put, get: Get, delete: Delete) -> APIRouter:
+def create_record_router(put: PutUseCase, get: GetUseCase, delete: DeleteUseCase) -> APIRouter:
     router = APIRouter(prefix="/namespaces/{namespace}/records", tags=["Records"])
 
     @router.put("/{key}", status_code=status.HTTP_204_NO_CONTENT)
     def put_record(namespace: str, key: str, body: RecordInput) -> Response:
-        put.execute(namespace, key, body.value, body.metadata)
+        try:
+            put.execute(namespace, key, body.value, body.metadata, body.ttl_seconds)
+        except InvalidTTL as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.get("/{key}")
@@ -32,6 +43,7 @@ def create_record_router(put: Put, get: Get, delete: Delete) -> APIRouter:
             key=record.key,
             value=record.value,
             metadata=record.metadata,
+            expires_at=record.expires_at,
         )
 
     @router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
