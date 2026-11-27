@@ -1,6 +1,11 @@
+from datetime import datetime
 from typing import Protocol
 
-from domain.record import Record
+from Domain.Record import Record
+
+
+class Clock(Protocol):
+    def __call__(self) -> datetime: ...
 
 
 class RecordRepository(Protocol):
