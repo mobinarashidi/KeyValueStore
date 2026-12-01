@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from secrets import token_urlsafe
 from uuid import uuid4
 
-from Application.Ports.ApiKeyRepository import ApiKeyRepository
-from Application.UseCases.ApiKeys.AuthorizeUseCase import AuthorizeUseCase, digest_key
-from Domain.ApiKey import ApiKey, Principal
+from application.ports.api_key_repository import ApiKeyRepository
+from application.use_cases.api_keys.authorize import AuthorizeUseCase
+from application.api_key_digest import digest_key
+from domain.api_key import ApiKey, Principal
 
 
 class ApiKeyNotFound(Exception):

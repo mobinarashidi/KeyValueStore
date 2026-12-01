@@ -1,9 +1,12 @@
 from datetime import timedelta
 from typing import Any
 
-from Application.Ports.Clock import Clock
-from Application.Ports.RecordRepository import RecordRepository
-from Domain.Record import Record
+from application.use_cases.api_keys.authorize import Forbidden
+from domain.api_key import Principal
+
+from application.ports.clock import Clock
+from application.ports.record_repository import RecordRepository
+from domain.record import Record
 
 
 class InvalidTTL(ValueError):
@@ -22,7 +25,12 @@ class PutUseCase:
         value: Any,
         metadata: dict[str, Any] | None = None,
         ttl_seconds: int | None = None,
+        *,
+        principal: Principal,
     ) -> None:
+        if not principal.permits(namespace, write=True):
+            raise Forbidden
+
         expires_at = None
         if ttl_seconds is not None:
             if type(ttl_seconds) is not int or ttl_seconds <= 0:

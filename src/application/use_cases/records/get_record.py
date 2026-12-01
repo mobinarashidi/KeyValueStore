@@ -2,8 +2,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from Application.Ports.Clock import Clock
-from Application.Ports.RecordRepository import RecordRepository
+from application.use_cases.api_keys.authorize import Forbidden
+from domain.api_key import Principal
+
+from application.ports.clock import Clock
+from application.ports.record_repository import RecordRepository
 
 
 @dataclass(frozen=True)
@@ -20,7 +23,10 @@ class GetUseCase:
         self.repository = repository
         self.clock = clock
 
-    def execute(self, namespace: str, key: str) -> GetResult | None:
+    def execute(self, namespace: str, key: str, *, principal: Principal) -> GetResult | None:
+        if not principal.permits(namespace):
+            raise Forbidden
+
         record = self.repository.get(namespace, key)
         if record is None or record.is_expired(self.clock()):
             return None

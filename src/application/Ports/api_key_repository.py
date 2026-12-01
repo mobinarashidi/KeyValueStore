@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from Domain.ApiKey import ApiKey
+from domain.api_key import ApiKey
 
 
 class ApiKeyRepository(Protocol):

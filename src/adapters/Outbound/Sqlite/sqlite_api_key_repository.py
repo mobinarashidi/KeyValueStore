@@ -1,7 +1,7 @@
 import json
 
-from Adapters.Outbound.Sqlite.Database import Database
-from Domain.ApiKey import ApiKey, Principal, Role
+from adapters.outbound.sqlite.database import Database
+from domain.api_key import ApiKey, Principal, Role
 
 
 class SqliteApiKeyRepository:
@@ -50,3 +50,9 @@ class SqliteApiKeyRepository:
             return connection.execute(
                 "UPDATE api_keys SET digest = NULL WHERE key_id = ? AND digest IS NOT NULL", (key_id,)
             ).rowcount == 1
+
+    def has_active_admin(self) -> bool:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "SELECT 1 FROM api_keys WHERE role = ? AND digest IS NOT NULL LIMIT 1", (Role.ADMIN.value,)
+            ).fetchone() is not None

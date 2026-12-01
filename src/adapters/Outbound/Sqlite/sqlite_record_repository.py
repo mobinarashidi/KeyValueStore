@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 
-from Adapters.Outbound.Sqlite.Database import Database
-from Domain.Record import Record
+from adapters.outbound.sqlite.database import Database
+from domain.record import Record
 
 
 class SqliteRecordRepository:
@@ -25,7 +25,7 @@ class SqliteRecordRepository:
                     record.key,
                     json.dumps(record.value),
                     json.dumps(record.metadata),
-                    record.expires_at.isoformat() if record.expires_at is not None else None,
+                    record.expires_at.astimezone(timezone.utc).isoformat() if record.expires_at is not None else None,
                 ),
             )
 
@@ -51,3 +51,9 @@ class SqliteRecordRepository:
             return connection.execute(
                 "DELETE FROM records WHERE namespace = ? AND key = ?", (namespace, key)
             ).rowcount == 1
+
+    def purge_expired(self, now: datetime) -> int:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "DELETE FROM records WHERE expires_at <= ?", (now.astimezone(timezone.utc).isoformat(),)
+            ).rowcount

@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Protocol
 
-from Domain.Record import Record
+from domain.record import Record
 
 
 class RecordRepository(Protocol):
@@ -9,3 +10,5 @@ class RecordRepository(Protocol):
     def get(self, namespace: str, key: str) -> Record | None: ...
 
     def delete(self, namespace: str, key: str) -> bool: ...
+
+    def purge_expired(self, now: datetime) -> int: ...
