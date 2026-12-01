@@ -17,7 +17,7 @@ from adapters.outbound.sqlite.sqlite_api_key_repository import SqliteApiKeyRepos
 from adapters.outbound.sqlite.sqlite_record_repository import SqliteRecordRepository
 from application.ports.api_key_repository import ApiKeyRepository
 from application.ports.record_repository import RecordRepository
-from application.use_cases.records import DeleteUseCase, GetUseCase, PutUseCase
+from application.use_cases.records import DeleteUseCase, GetUseCase, ListKeysUseCase, PutUseCase
 from application.use_cases.api_keys.authorize import AuthorizeUseCase
 from application.api_key_digest import digest_key
 from application.use_cases.api_keys.manage_api_keys import ManageApiKeysUseCase
@@ -90,7 +90,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Key-Value Store", lifespan=lifespan)
     app.include_router(
         create_record_router(
-            PutUseCase(records, utc_now), GetUseCase(records, utc_now), DeleteUseCase(records), authorize
+            PutUseCase(records, utc_now), GetUseCase(records, utc_now), DeleteUseCase(records), authorize, ListKeysUseCase(records, utc_now)
         )
     )
     app.include_router(create_api_key_router(ManageApiKeysUseCase(keys, authorize)))

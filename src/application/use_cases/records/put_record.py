@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Any
 
-from application.use_cases.api_keys.authorize import Forbidden
+from application.errors import Forbidden
 from domain.api_key import Principal
 
 from application.ports.clock import Clock

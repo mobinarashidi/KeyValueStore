@@ -1,7 +1,8 @@
 from unittest import TestCase
 
 from adapters.outbound.memory.in_memory_api_key_repository import InMemoryApiKeyRepository
-from application.use_cases.api_keys.authorize import AuthorizeUseCase, Forbidden, Unauthorized
+from application.errors import Forbidden, Unauthorized
+from application.use_cases.api_keys.authorize import AuthorizeUseCase
 from application.api_key_digest import digest_key
 from application.use_cases.api_keys.manage_api_keys import ApiKeyNotFound, ManageApiKeysUseCase
 from domain.api_key import ApiKey, InvalidPrincipal, Principal, Role

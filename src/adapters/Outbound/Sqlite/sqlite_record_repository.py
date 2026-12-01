@@ -57,3 +57,25 @@ class SqliteRecordRepository:
             return connection.execute(
                 "DELETE FROM records WHERE expires_at <= ?", (now.astimezone(timezone.utc).isoformat(),)
             ).rowcount
+
+    def list_keys(self, namespace: str, prefix: str, limit: int, now: datetime) -> list[str]:
+        if limit <= 0:
+            return []
+        keys = []
+        with self.database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT key FROM records
+                WHERE namespace = ? AND key >= ?
+                    AND (expires_at IS NULL OR expires_at > ?)
+                ORDER BY key
+                LIMIT ?
+                """,
+                (namespace, prefix, now.astimezone(timezone.utc).isoformat(), limit),
+            )
+            for row in rows:
+                key = row["key"]
+                if not key.startswith(prefix):
+                    break
+                keys.append(key)
+        return keys

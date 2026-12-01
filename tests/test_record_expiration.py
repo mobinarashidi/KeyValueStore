@@ -2,8 +2,8 @@ from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
 from adapters.outbound.memory.in_memory_record_repository import InMemoryRecordRepository
-from application.use_cases.api_keys.authorize import Forbidden
-from application.use_cases.records import DeleteUseCase, GetUseCase, InvalidTTL, PutUseCase
+from application.errors import Forbidden
+from application.use_cases.records import DeleteUseCase, GetUseCase, InvalidTTL, ListKeysUseCase, PutUseCase
 from domain.api_key import Principal, Role
 
 
@@ -15,6 +15,7 @@ class RecordTTLTests(TestCase):
         self.put = PutUseCase(repository, self.clock)
         self.get = GetUseCase(repository, self.clock)
         self.delete = DeleteUseCase(repository)
+        self.list_keys = ListKeysUseCase(repository, self.clock)
 
     def clock(self) -> datetime:
         return self.now
@@ -64,3 +65,20 @@ class RecordTTLTests(TestCase):
         self.assertTrue(self.delete.execute("first", "theme", principal=writer))
         self.assertFalse(self.delete.execute("first", "theme", principal=writer))
         self.assertEqual(self.get.execute("second", "theme", principal=self.admin).value, "light")
+
+    def test_list_keys_orders_filters_and_limits_live_records(self) -> None:
+        for key in ("theme/z", "theme/a", "other"):
+            self.put.execute("first", key, True, principal=self.admin)
+        self.put.execute("first", "theme/0", True, ttl_seconds=1, principal=self.admin)
+        self.put.execute("second", "theme/1", True, principal=self.admin)
+        self.now += timedelta(seconds=1)
+        self.assertEqual(self.list_keys.execute("first", "theme/", 1, principal=self.admin), ["theme/a"])
+        self.assertEqual(
+            self.list_keys.execute("first", "theme/", principal=self.admin), ["theme/a", "theme/z"]
+        )
+
+    def test_list_keys_requires_namespace_permission(self) -> None:
+        reader = Principal("reader", Role.READER, frozenset({"first"}))
+        self.assertEqual(self.list_keys.execute("first", principal=reader), [])
+        with self.assertRaises(Forbidden):
+            self.list_keys.execute("second", principal=reader)

@@ -1,4 +1,4 @@
-from application.use_cases.api_keys.authorize import Forbidden
+from application.errors import Forbidden
 from domain.api_key import Principal
 
 from application.ports.record_repository import RecordRepository

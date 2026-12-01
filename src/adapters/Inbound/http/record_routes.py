@@ -1,13 +1,14 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, JsonValue
 
 from adapters.inbound.http.api_key_security import ApiKeyHeaderValue, authorization_error
-from application.use_cases.api_keys.authorize import AuthorizeUseCase, Forbidden, Unauthorized
+from application.errors import Forbidden, Unauthorized
+from application.use_cases.api_keys.authorize import AuthorizeUseCase
 from domain.api_key import Principal
-from application.use_cases.records import DeleteUseCase, GetUseCase, InvalidTTL, PutUseCase
+from application.use_cases.records import DeleteUseCase, GetUseCase, InvalidTTL, ListKeysUseCase, PutUseCase
 
 
 class RecordData(BaseModel):
@@ -26,9 +27,10 @@ class RecordOutput(RecordData):
 
 
 def create_record_router(
-    put: PutUseCase, get: GetUseCase, delete: DeleteUseCase, authorize: AuthorizeUseCase
+    put: PutUseCase, get: GetUseCase, delete: DeleteUseCase, authorize: AuthorizeUseCase,
+    list_keys: ListKeysUseCase
 ) -> APIRouter:
-    router = APIRouter(prefix="/namespaces/{namespace}/records", tags=["Records"])
+    router = APIRouter(prefix="/namespaces/{namespace}", tags=["Records"])
 
     def authenticate(secret: ApiKeyHeaderValue) -> Principal:
         try:
@@ -36,7 +38,7 @@ def create_record_router(
         except Unauthorized as error:
             raise authorization_error(error) from error
 
-    @router.put("/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
+    @router.put("/records/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
     def put_record(namespace: str, key: str, body: RecordInput, principal: Principal = Depends(authenticate)) -> Response:
         try:
             put.execute(namespace, key, body.value, body.metadata, body.ttl_seconds, principal=principal)
@@ -46,7 +48,7 @@ def create_record_router(
             raise HTTPException(status_code=422, detail=str(error)) from error
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-    @router.get("/{key:path}")
+    @router.get("/records/{key:path}")
     def get_record(namespace: str, key: str, principal: Principal = Depends(authenticate)) -> RecordOutput:
         try:
             record = get.execute(namespace, key, principal=principal)
@@ -62,7 +64,7 @@ def create_record_router(
             expires_at=record.expires_at,
         )
 
-    @router.delete("/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
+    @router.delete("/records/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_record(namespace: str, key: str, principal: Principal = Depends(authenticate)) -> Response:
         try:
             deleted = delete.execute(namespace, key, principal=principal)
@@ -71,5 +73,17 @@ def create_record_router(
         if not deleted:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
         return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @router.get("/keys")
+    def list_record_keys(
+        namespace: str,
+        prefix: str = "",
+        limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+        principal: Principal = Depends(authenticate),
+    ) -> list[str]:
+        try:
+            return list_keys.execute(namespace, prefix, limit, principal=principal)
+        except Forbidden as error:
+            raise authorization_error(error) from error
 
     return router

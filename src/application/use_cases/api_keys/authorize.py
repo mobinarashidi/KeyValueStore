@@ -1,14 +1,7 @@
 from application.api_key_digest import digest_key
+from application.errors import Forbidden, Unauthorized
 from application.ports.api_key_repository import ApiKeyRepository
 from domain.api_key import Principal, Role
-
-
-class Unauthorized(Exception):
-    pass
-
-
-class Forbidden(Exception):
-    pass
 
 
 class AuthorizeUseCase:

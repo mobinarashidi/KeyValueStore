@@ -64,3 +64,6 @@ class LruRecordRepository:
             for key in expired:
                 del self._cache[key]
             return deleted
+
+    def list_keys(self, namespace: str, prefix: str, limit: int, now: datetime) -> list[str]:
+        return self._repository.list_keys(namespace, prefix, limit, now)

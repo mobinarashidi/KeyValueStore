@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import HTTPException, Security, status
 from fastapi.security import APIKeyHeader
 
-from application.use_cases.api_keys.authorize import Forbidden, Unauthorized
+from application.errors import Forbidden, Unauthorized
 
 
 ApiKeyHeaderValue = Annotated[str | None, Security(APIKeyHeader(name="X-API-Key", auto_error=False))]

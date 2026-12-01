@@ -8,7 +8,8 @@ from adapters.outbound.caching.lru_record_repository import LruRecordRepository
 from adapters.outbound.sqlite.database import Database
 from adapters.outbound.sqlite.sqlite_api_key_repository import SqliteApiKeyRepository
 from adapters.outbound.sqlite.sqlite_record_repository import SqliteRecordRepository
-from application.use_cases.api_keys.authorize import AuthorizeUseCase, Unauthorized
+from application.errors import Unauthorized
+from application.use_cases.api_keys.authorize import AuthorizeUseCase
 from application.api_key_digest import digest_key
 from application.use_cases.api_keys.manage_api_keys import ManageApiKeysUseCase
 from application.use_cases.records import DeleteUseCase, GetUseCase, PutUseCase
@@ -98,3 +99,18 @@ class SqlitePersistenceTests(TestCase):
         cache.put(Record("demo", "second", "light"))
         self.assertEqual(repository.get("demo", "first"), first)
         self.assertEqual(cache.get("demo", "first"), first)
+
+    def test_list_keys_contract_matches_memory_and_sqlite(self) -> None:
+        memory = InMemoryRecordRepository()
+        sqlite = SqliteRecordRepository(Database(self.path))
+        keys = ("", "a", "a%", "a_", "ab", "b", "é", "😀", "😀x", "\U0010ffff", "\U0010ffffx")
+        for repository in (memory, sqlite):
+            for key in keys:
+                repository.put(Record("one", key, True, expires_at=self.now if key == "ab" else None))
+            repository.put(Record("two", "a", True))
+        for prefix in ("", "a", "a%", "a_", "ab", "é", "😀", "\U0010ffff", "missing"):
+            for limit in (1, 3, 100):
+                with self.subTest(prefix=prefix, limit=limit):
+                    expected = sorted(key for key in keys if key != "ab" and key.startswith(prefix))[:limit]
+                    self.assertEqual(memory.list_keys("one", prefix, limit, self.now), expected)
+                    self.assertEqual(sqlite.list_keys("one", prefix, limit, self.now), expected)
