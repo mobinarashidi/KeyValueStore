@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
-from Adapters.Outbound.Memory import InMemoryRecordRepository
-from Application.UseCases import GetUseCase, InvalidTTL, PutUseCase
+from Adapters.Outbound.InMemoryRecordRepository import InMemoryRecordRepository
+from Application.UseCases.Records import GetUseCase, InvalidTTL, PutUseCase
 
 
 class RecordTTLTests(TestCase):
