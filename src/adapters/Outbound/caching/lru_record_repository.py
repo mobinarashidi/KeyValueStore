@@ -1,10 +1,11 @@
+from datetime import datetime
 from collections import OrderedDict
 from copy import deepcopy
 from threading import Lock
 
-from Application.Ports.Clock import Clock
-from Application.Ports.RecordRepository import RecordRepository
-from Domain.Record import Record
+from application.ports.clock import Clock
+from application.ports.record_repository import RecordRepository
+from domain.record import Record
 
 
 class LruRecordRepository:
@@ -54,4 +55,12 @@ class LruRecordRepository:
         with self._lock:
             deleted = self._repository.delete(namespace, key)
             self._cache.pop((namespace, key), None)
+            return deleted
+
+    def purge_expired(self, now: datetime) -> int:
+        with self._lock:
+            deleted = self._repository.purge_expired(now)
+            expired = [key for key, record in self._cache.items() if record.is_expired(now)]
+            for key in expired:
+                del self._cache[key]
             return deleted

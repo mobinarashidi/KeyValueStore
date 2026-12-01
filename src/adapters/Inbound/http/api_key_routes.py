@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
-from Adapters.Inbound.ApiKeySecurity import ApiKeyHeaderValue, authorization_error
-from Application.UseCases.ApiKeys.AuthorizeUseCase import Forbidden, Unauthorized
-from Application.UseCases.ApiKeys.ManageApiKeysUseCase import ApiKeyNotFound, ManageApiKeysUseCase
-from Domain.ApiKey import InvalidPrincipal, Principal, Role
+from adapters.inbound.http.api_key_security import ApiKeyHeaderValue, authorization_error
+from application.use_cases.api_keys.authorize import Forbidden, Unauthorized
+from application.use_cases.api_keys.manage_api_keys import ApiKeyNotFound, ManageApiKeysUseCase
+from domain.api_key import InvalidPrincipal, Principal, Role
 
 
 class IssueKeyInput(BaseModel):

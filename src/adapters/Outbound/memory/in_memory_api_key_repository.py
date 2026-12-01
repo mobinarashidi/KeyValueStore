@@ -1,7 +1,7 @@
 from dataclasses import replace
 from threading import Lock
 
-from Domain.ApiKey import ApiKey
+from domain.api_key import ApiKey
 
 
 class InMemoryApiKeyRepository:

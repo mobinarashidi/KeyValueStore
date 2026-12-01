@@ -1,24 +1,19 @@
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from Adapters.Outbound.LruRecordRepository import LruRecordRepository
-from Adapters.Outbound.Sqlite.Database import Database
-from Adapters.Outbound.Sqlite.SqliteRecordRepository import SqliteRecordRepository
-from Domain.Record import Record
+from adapters.outbound.memory.in_memory_record_repository import InMemoryRecordRepository
+from adapters.outbound.caching.lru_record_repository import LruRecordRepository
+from domain.record import Record
 
 
 class LruRecordRepositoryTests(TestCase):
     def setUp(self) -> None:
-        directory = TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.storage = SqliteRecordRepository(Database(Path(directory.name) / "store.sqlite3"))
+        self.storage = InMemoryRecordRepository()
         self.now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.cache = LruRecordRepository(self.storage, lambda: self.now, capacity=2)
 
-    def test_read_refreshes_recency_and_evicted_record_remains_in_sqlite(self) -> None:
+    def test_read_refreshes_recency_and_evicted_record_remains_in_storage(self) -> None:
         first = Record("first", "theme", "dark")
         second = Record("second", "theme", "light")
         self.cache.put(first)
