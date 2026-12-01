@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from Domain.ApiKey import ApiKey
+
+
+class ApiKeyRepository(Protocol):
+    def add(self, key: ApiKey) -> None: ...
+
+    def find_by_digest(self, digest: str) -> ApiKey | None: ...
+
+    def rotate(self, key_id: str, digest: str) -> bool: ...
+
+    def revoke(self, key_id: str) -> bool: ...
