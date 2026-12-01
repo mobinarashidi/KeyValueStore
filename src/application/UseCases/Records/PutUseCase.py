@@ -1,7 +1,8 @@
 from datetime import timedelta
 from typing import Any
 
-from Application.Ports import Clock, RecordRepository
+from Application.Ports.Clock import Clock
+from Application.Ports.RecordRepository import RecordRepository
 from Domain.Record import Record
 
 

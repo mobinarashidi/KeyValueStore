@@ -2,7 +2,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from Application.Ports import Clock, RecordRepository
+from Application.Ports.Clock import Clock
+from Application.Ports.RecordRepository import RecordRepository
 
 
 @dataclass(frozen=True)

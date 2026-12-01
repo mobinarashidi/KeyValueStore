@@ -1,4 +1,4 @@
-from Application.Ports import RecordRepository
+from Application.Ports.RecordRepository import RecordRepository
 
 
 class DeleteUseCase:
