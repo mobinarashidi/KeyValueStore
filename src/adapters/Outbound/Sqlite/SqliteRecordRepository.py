@@ -1,0 +1,53 @@
+from datetime import datetime
+import json
+
+from Adapters.Outbound.Sqlite.Database import Database
+from Domain.Record import Record
+
+
+class SqliteRecordRepository:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def put(self, record: Record) -> None:
+        with self.database.connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO records (namespace, key, value, metadata, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (namespace, key) DO UPDATE SET
+                    value = excluded.value,
+                    metadata = excluded.metadata,
+                    expires_at = excluded.expires_at
+                """,
+                (
+                    record.namespace,
+                    record.key,
+                    json.dumps(record.value),
+                    json.dumps(record.metadata),
+                    record.expires_at.isoformat() if record.expires_at is not None else None,
+                ),
+            )
+
+    def get(self, namespace: str, key: str) -> Record | None:
+        with self.database.connect() as connection:
+            row = connection.execute(
+                "SELECT value, metadata, expires_at FROM records WHERE namespace = ? AND key = ?",
+                (namespace, key),
+            ).fetchone()
+        if row is None:
+            return None
+
+        return Record(
+            namespace=namespace,
+            key=key,
+            value=json.loads(row["value"]),
+            metadata=json.loads(row["metadata"]),
+            expires_at=datetime.fromisoformat(row["expires_at"]) if row["expires_at"] is not None else None,
+        )
+
+    def delete(self, namespace: str, key: str) -> bool:
+        with self.database.connect() as connection:
+            return connection.execute(
+                "DELETE FROM records WHERE namespace = ? AND key = ?", (namespace, key)
+            ).rowcount == 1
