@@ -19,6 +19,9 @@ class Database:
                     PRIMARY KEY (namespace, key)
                 ) WITHOUT ROWID;
 
+                CREATE INDEX IF NOT EXISTS records_expiration_idx
+                    ON records (expires_at) WHERE expires_at IS NOT NULL;
+
                 CREATE TABLE IF NOT EXISTS api_keys (
                     key_id TEXT PRIMARY KEY NOT NULL,
                     digest TEXT UNIQUE,

@@ -1,23 +1,27 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+import logging
 from datetime import datetime, timezone
 from os import getenv
 from pathlib import Path
 
 from fastapi import FastAPI
 
-from Adapters.Inbound.ApiKeyRoutes import create_api_key_router
-from Adapters.Inbound.RecordRoutes import create_record_router
-from Adapters.Outbound.InMemoryApiKeyRepository import InMemoryApiKeyRepository
-from Adapters.Outbound.InMemoryRecordRepository import InMemoryRecordRepository
-from Adapters.Outbound.LruRecordRepository import LruRecordRepository
-from Adapters.Outbound.Sqlite.Database import Database
-from Adapters.Outbound.Sqlite.SqliteApiKeyRepository import SqliteApiKeyRepository
-from Adapters.Outbound.Sqlite.SqliteRecordRepository import SqliteRecordRepository
-from Application.Ports.ApiKeyRepository import ApiKeyRepository
-from Application.Ports.RecordRepository import RecordRepository
-from Application.UseCases.Records import DeleteUseCase, GetUseCase, PutUseCase
-from Application.UseCases.ApiKeys.AuthorizeUseCase import AuthorizeUseCase, digest_key
-from Application.UseCases.ApiKeys.ManageApiKeysUseCase import ManageApiKeysUseCase
-from Domain.ApiKey import ApiKey, Principal, Role
+from adapters.inbound.http.api_key_routes import create_api_key_router
+from adapters.inbound.http.record_routes import create_record_router
+from adapters.outbound.memory.in_memory_api_key_repository import InMemoryApiKeyRepository
+from adapters.outbound.memory.in_memory_record_repository import InMemoryRecordRepository
+from adapters.outbound.caching.lru_record_repository import LruRecordRepository
+from adapters.outbound.sqlite.database import Database
+from adapters.outbound.sqlite.sqlite_api_key_repository import SqliteApiKeyRepository
+from adapters.outbound.sqlite.sqlite_record_repository import SqliteRecordRepository
+from application.ports.api_key_repository import ApiKeyRepository
+from application.ports.record_repository import RecordRepository
+from application.use_cases.records import DeleteUseCase, GetUseCase, PutUseCase
+from application.use_cases.api_keys.authorize import AuthorizeUseCase
+from application.api_key_digest import digest_key
+from application.use_cases.api_keys.manage_api_keys import ManageApiKeysUseCase
+from domain.api_key import ApiKey, Principal, Role
 
 
 def utc_now() -> datetime:
@@ -33,6 +37,8 @@ def create_repositories() -> tuple[RecordRepository, ApiKeyRepository]:
         bootstrap_key = ApiKey("bootstrap", digest_key(bootstrap_secret), admin)
 
     if backend == "memory":
+        if bootstrap_key is None:
+            logging.getLogger(__name__).warning("No administrator configured. Set BOOTSTRAP_API_KEY.")
         keys = InMemoryApiKeyRepository()
         if bootstrap_key is not None:
             keys.add(bootstrap_key)
@@ -50,6 +56,8 @@ def create_repositories() -> tuple[RecordRepository, ApiKeyRepository]:
         sqlite_keys = SqliteApiKeyRepository(database)
         if bootstrap_key is not None:
             sqlite_keys.seed_bootstrap(bootstrap_key)
+        if not sqlite_keys.has_active_admin():
+            logging.getLogger(__name__).warning("SQLite store has no active administrator.")
         records = SqliteRecordRepository(database)
         if capacity == 0:
             return records, sqlite_keys
@@ -61,7 +69,25 @@ def create_repositories() -> tuple[RecordRepository, ApiKeyRepository]:
 def create_app() -> FastAPI:
     records, keys = create_repositories()
     authorize = AuthorizeUseCase(keys)
-    app = FastAPI(title="Key-Value Store")
+    async def purge_expired_records() -> None:
+        while True:
+            try:
+                await asyncio.to_thread(records.purge_expired, utc_now())
+            except Exception:
+                logging.getLogger(__name__).exception("Could not purge expired records")
+            await asyncio.sleep(60)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        cleanup = asyncio.create_task(purge_expired_records())
+        try:
+            yield
+        finally:
+            cleanup.cancel()
+            with suppress(asyncio.CancelledError):
+                await cleanup
+
+    app = FastAPI(title="Key-Value Store", lifespan=lifespan)
     app.include_router(
         create_record_router(
             PutUseCase(records, utc_now), GetUseCase(records, utc_now), DeleteUseCase(records), authorize
